@@ -1,0 +1,7 @@
+.DS_Store
+
+# Design exploration prototypes (kept local, not part of the shipped app)
+design-concepts/
+
+# Local Claude Code preview config
+.claude/

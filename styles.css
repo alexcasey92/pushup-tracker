@@ -376,6 +376,24 @@ h1 .b::after{
 .savednote{font-size:12px;color:var(--ink-3);margin-top:var(--s4);display:inline-flex;align-items:center;gap:7px;max-width:40ch;line-height:1.4;text-align:left;}
 .savednote .pulse{width:7px;height:7px;border-radius:50%;background:var(--lime-700);box-shadow:0 0 0 0 rgba(159,196,0,.6);animation:pulse 2.2s infinite;flex:none;}
 
+/* ============================ SYNC ============================ */
+.sync-card{background:var(--card);border:1.5px solid var(--hair);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--e1);}
+.sync-card.on{border-color:var(--cobalt);}
+.sync-head{display:flex;align-items:center;gap:var(--s2);}
+.sync-head .stitle{font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:-.01em;}
+.sync-head .sstate{margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);}
+.sdot{width:9px;height:9px;border-radius:50%;background:var(--ink-3);flex:none;}
+.sdot.ok{background:var(--lime-700);}
+.sdot.syncing{background:var(--coral);}
+.sdot.error{background:#d23b2b;}
+.sync-copy{color:var(--ink-2);font-size:13px;margin:var(--s3) 0 var(--s4);line-height:1.5;}
+.sync-copy b{color:var(--ink);font-family:var(--mono);}
+.sync-copy .syncerr{color:#c5341f;font-family:var(--mono);font-size:12px;}
+.sync-row{display:flex;gap:var(--s2);flex-wrap:wrap;}
+.sync-row input{flex:1;min-width:170px;background:var(--card-2);border:1.5px solid var(--hair-2);color:var(--ink);border-radius:var(--r-sm);padding:11px 12px;font-family:var(--mono);font-size:13px;}
+.linklike{background:none;border:none;color:var(--cobalt);font-family:var(--mono);font-size:11px;letter-spacing:.03em;cursor:pointer;margin-top:var(--s3);padding:6px 0;text-decoration:underline;}
+.linklike:hover{color:var(--cobalt-700);}
+
 /* ============================ ANIMATION ============================ */
 @keyframes rise{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:none;}}
 @keyframes pop{0%{transform:scale(.8);}60%{transform:scale(1.06);}100%{transform:scale(1);}}

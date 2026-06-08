@@ -1,7 +1,7 @@
 // sw.js
 // Minimal offline cache. Only active when the app is served over http(s)
 // (not when opening index.html directly from disk). Bump CACHE on changes.
-const CACHE = "climb-v3";
+const CACHE = "climb-v4";
 const ASSETS = [
   ".",
   "index.html",

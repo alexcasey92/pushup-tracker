@@ -8,6 +8,7 @@
 
 window.StorageAPI = {
   KEY: "pushup_tracker_v1",
+  CODE_KEY: "pushup_sync_code_v1",
 
   load() {
     try {
@@ -33,5 +34,20 @@ window.StorageAPI = {
     } catch (e) {
       console.warn("clear failed", e);
     }
+  },
+
+  // The private cloud-sync code is device-local config, kept apart from the
+  // synced state blob above. It lives only on this device, never uploaded.
+  loadCode() {
+    try { return localStorage.getItem(this.CODE_KEY) || null; }
+    catch (e) { return null; }
+  },
+  saveCode(code) {
+    try { localStorage.setItem(this.CODE_KEY, code); }
+    catch (e) { console.warn("saveCode failed", e); }
+  },
+  clearCode() {
+    try { localStorage.removeItem(this.CODE_KEY); }
+    catch (e) { console.warn("clearCode failed", e); }
   }
 };

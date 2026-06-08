@@ -61,6 +61,17 @@ The program (`window.PLAN` in `plan.js`):
 
 `plan.js` exposes a global on purpose so the app runs from `file://`, where `fetch` of a local JSON file is blocked. To lengthen or reshape the program, just edit the `weeks` array (and `goal`); the day count, the overall track ticks, and the chart columns all follow from `PLAN.weeks.length`. If you later add a dev server or bundler, you may migrate this to a real JSON import; if you do, keep `file://` working or update the README.
 
+## Cloud sync (Supabase)
+
+Optional, local-first, additive. localStorage stays the local source of truth; sync turns on only when a private code is set, and the app is fully functional offline and with sync off.
+
+- Project `oyawlbgqatejasikumes` (org "My Org"). The state for a given code lives in one row of `public.tracker_state(sync_code text pk, state jsonb, updated_at)`.
+- The table is locked: RLS is enabled with no policies, so the anon and authenticated roles cannot touch it directly. Access is only through two `SECURITY DEFINER` functions, `sync_pull(code)` and `sync_push(code, state)`, which gate by the secret code.
+- The `sync` edge function (deployed with verify_jwt off, since the code is the auth) is the single public entry point. It calls those RPCs with the anon key and adds CORS. Client contract: `POST /functions/v1/sync` with body `{ op: "pull" | "push", code, state? }`.
+- Client (`app.js`): the code is stored device-local via `StorageAPI.loadCode/saveCode/clearCode` (key `pushup_sync_code_v1`), never inside the synced blob. On load and on tab focus it pulls and merges; on change it pushes (debounced ~1s). `mergeState` unions `done` and keeps the higher `max` per week, so concurrent edits do not clobber. The endpoint URL is the only Supabase reference shipped in the client; no secret keys.
+- Note: the auto-injected `SUPABASE_SERVICE_ROLE_KEY` returned "permission denied" in this fresh project, so the function uses the anon key plus the `SECURITY DEFINER` RPCs (a cleaner least-privilege pattern anyway). To change the backend, edit the edge function and the RPC migrations.
+- Accepted advisory: the RPCs are intentionally anon-executable (the edge function calls them with the anon key), which Supabase flags as a WARN. Access is gated by the high-entropy secret code, inputs are validated, and `sync_push` caps payload size at ~200KB, so direct calls are bounded. This is the "private code" model the owner chose; revisit if the data ever becomes sensitive.
+
 ## Design system ("Ascent")
 
 Do not restyle ad hoc. Reuse the tokens in `:root` at the top of `styles.css`.
@@ -86,7 +97,7 @@ Rough priority order. Each is self-contained.
 1. JSON export and import. DONE. Footer has Export backup (downloads `state` as JSON) and Import backup (replaces this device's state from a file, after a confirm), both behind `StorageAPI`.
 2. Per-day notes. A small expandable field on each day row to jot how the session felt (reps actually done, RPE, soreness). Store under `state.notes[dayId]`.
 3. Edit-the-plan screen. A UI over `plan.js` so the user can adjust targets, the goal, and the start date without editing code, persisted alongside state.
-4. Cross-device sync. Behind the `StorageAPI` seam. For a single user, prefer a tiny serverless key-value store (Upstash / Cloudflare / Deno KV) with a private code; reach for Supabase only if auth or multi-user is wanted. Keep the local-first behavior; sync should be additive, not required.
+4. Cross-device sync. DONE. Private-code sync on Supabase (see "Cloud sync" below), behind the `StorageAPI` seam, local-first and additive.
 5. Daily reminders. A local notification nudging that day's target. Requires the PWA to be installed and notification permission. Degrade gracefully where unsupported.
 6. Auto-progression helper. When a Friday max is logged, suggest next week's working reps (about two below the test) and optionally rewrite the displayed targets.
 7. Self-host the fonts so the app looks right fully offline, not just functions. Currently fonts come from the CDN and fall back to system fonts when offline.

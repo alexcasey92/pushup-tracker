@@ -43,7 +43,11 @@ Check-offs and max scores are kept in your browser's localStorage under the key 
 
 ### Backup and restore
 
-Use **Export backup** in the footer to download your progress as a JSON file, and **Import backup** to load it back (on this device later, or on another device). This is the simplest way to move data between devices by hand, and your safety net if site data ever gets cleared. Automatic cross-device sync is still a roadmap item in `CLAUDE.md`.
+Use **Export backup** in the footer to download your progress as a JSON file, and **Import backup** to load it back (on this device later, or on another device). This is the simplest way to move data between devices by hand, and your safety net if site data ever gets cleared.
+
+### Cloud sync (optional)
+
+For automatic cross-device sync, open the **Sync** section and connect a private code (use the same code on each device to link them). It is local-first and additive: the app keeps working offline and with sync off, using localStorage as the local source of truth. When connected, it merges rather than overwrites (your completed days are unioned and each week keeps its highest max), so a change on one device is never lost. Data lives in Supabase behind a code-gated function. Keep your code secret: anyone who has it can read your progress. Backend details are in `CLAUDE.md`.
 
 ## Files
 

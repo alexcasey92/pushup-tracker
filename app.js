@@ -15,6 +15,16 @@
   var BASELINE = (PLAN.baseline != null) ? PLAN.baseline : 2;
   var GOAL = (PLAN.goal != null) ? PLAN.goal : 25;
 
+  // Cloud sync config (private code via the "sync" edge function). The code lives
+  // in StorageAPI. Sync is additive: the app works fully without any of this.
+  var SYNC_URL = "https://oyawlbgqatejasikumes.supabase.co/functions/v1/sync";
+  var syncCode = window.StorageAPI.loadCode();
+  var syncStatus = "idle"; // idle | syncing | ok | error
+  var syncError = "";
+  var lastSynced = 0;
+  var pushTimer = null;
+  var lastFocusSync = 0;
+
   // ---------- build schedule ----------
   function parseStart(s) {
     var p = s.split("-").map(Number);
@@ -269,6 +279,7 @@
     var wasDone = !!state.done[id];
     if (wasDone) delete state.done[id]; else state.done[id] = true;
     saveSoon();
+    schedulePush();
     if (!wasDone) celebrate(originEl);
     renderAll();
   }
@@ -276,6 +287,7 @@
     if (val === "" || val == null) delete state.max[wn];
     else state.max[wn] = Math.max(0, parseInt(val, 10) || 0);
     saveSoon();
+    schedulePush();
     renderStats();
     renderChart();
   }
@@ -331,11 +343,144 @@
     state = { done: done, max: max, seeded: true };
     save();
     renderAll();
+    schedulePush();
     return true;
+  }
+
+  // ---------- cloud sync (private code, via the "sync" edge function) ----------
+  // Local-first and additive: the app works fully without this. With a code set,
+  // we pull and merge on load and on focus, and push (debounced) on change. The
+  // merge keeps progress: done days are unioned and each week's max keeps the
+  // higher number, so a change made on another device is never lost.
+  function setSyncStatus(s, err) { syncStatus = s; syncError = err ? String(err) : ""; renderSync(); }
+
+  function mergeState(a, b) {
+    a = a || {}; b = b || {};
+    var done = {};
+    [a.done, b.done].forEach(function (m) { if (m) { for (var k in m) { if (m[k]) done[k] = true; } } });
+    var max = {};
+    [a.max, b.max].forEach(function (m) { if (m) { for (var k in m) { var v = Number(m[k]); if (!isNaN(v) && (max[k] == null || v > max[k])) max[k] = v; } } });
+    return { done: done, max: max, seeded: !!(a.seeded || b.seeded) };
+  }
+
+  function apiCall(payload) {
+    return fetch(SYNC_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || (j && j.error)) throw new Error((j && j.error) || ("HTTP " + r.status));
+        return j;
+      });
+    });
+  }
+
+  function syncNow(reason) {
+    if (!syncCode) return;
+    setSyncStatus("syncing");
+    apiCall({ op: "pull", code: syncCode }).then(function (res) {
+      var merged = mergeState(state, res && res.state);
+      var changed = JSON.stringify(merged) !== JSON.stringify(state);
+      state = merged;
+      save();
+      if (changed) renderAll();
+      return apiCall({ op: "push", code: syncCode, state: state });
+    }).then(function () {
+      lastSynced = Date.now();
+      setSyncStatus("ok");
+    }).catch(function (e) {
+      setSyncStatus("error", e && e.message);
+    });
+  }
+
+  function schedulePush() {
+    if (!syncCode) return;
+    clearTimeout(pushTimer);
+    setSyncStatus("syncing");
+    pushTimer = setTimeout(function () {
+      apiCall({ op: "push", code: syncCode, state: state }).then(function () {
+        lastSynced = Date.now();
+        setSyncStatus("ok");
+      }).catch(function (e) { setSyncStatus("error", e && e.message); });
+    }, 1000);
+  }
+
+  function genCode() {
+    var a = new Uint8Array(9);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+    else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    var hex = Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    return "climb-" + hex.slice(0, 6) + "-" + hex.slice(6, 12) + "-" + hex.slice(12, 18);
+  }
+
+  function connectSync(raw) {
+    var code = (raw || "").trim();
+    if (code.length < 8) { alert("Use a sync code of at least 8 characters. Tip: tap \"Make a strong code for me\"."); return; }
+    syncCode = code;
+    window.StorageAPI.saveCode(code);
+    renderSync();
+    syncNow("connect");
+  }
+
+  function disconnectSync() {
+    if (!confirm("Disconnect cloud sync on this device? Your progress stays here, and your data stays in the cloud under the code.")) return;
+    syncCode = null;
+    window.StorageAPI.clearCode();
+    setSyncStatus("idle");
+  }
+
+  function relTime(ts) {
+    if (!ts) return "";
+    var s = Math.round((Date.now() - ts) / 1000);
+    if (s < 5) return "just now";
+    if (s < 60) return s + "s ago";
+    var m = Math.round(s / 60); if (m < 60) return m + "m ago";
+    var h = Math.round(m / 60); if (h < 24) return h + "h ago";
+    return Math.round(h / 24) + "d ago";
+  }
+
+  function renderSync() {
+    var el = document.getElementById("syncCard");
+    if (!el) return;
+    if (!syncCode) {
+      el.innerHTML =
+        '<div class="sync-card">' +
+          '<div class="sync-head"><span class="sdot"></span><span class="stitle">Cloud sync</span><span class="sstate">Off</span></div>' +
+          '<p class="sync-copy">Sync this device with your phone or laptop using one private code. Keep it secret: anyone with the code can read your progress.</p>' +
+          '<div class="sync-row">' +
+            '<input id="syncInput" type="text" placeholder="your private code (8+ characters)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+            '<button class="ghost" id="syncConnect" type="button">Connect</button>' +
+          '</div>' +
+          '<button class="linklike" id="syncGen" type="button">Make a strong code for me</button>' +
+        '</div>';
+      return;
+    }
+    var last4 = syncCode.slice(-4);
+    var dotcls = (syncStatus === "ok") ? "ok" : (syncStatus === "syncing") ? "syncing" : (syncStatus === "error") ? "error" : "";
+    var stateTxt = (syncStatus === "syncing") ? "Syncing…"
+      : (syncStatus === "error") ? "Sync error"
+      : (syncStatus === "ok") ? ("Synced " + relTime(lastSynced))
+      : "Connected";
+    el.innerHTML =
+      '<div class="sync-card on">' +
+        '<div class="sync-head"><span class="sdot ' + dotcls + '"></span><span class="stitle">Cloud sync</span><span class="sstate">' + stateTxt + '</span></div>' +
+        '<p class="sync-copy">This device syncs under code <b>••••' + esc(last4) + '</b>. Enter the same code on another device to share progress.' +
+          ((syncStatus === "error" && syncError) ? ' <span class="syncerr">' + esc(syncError) + '</span>' : '') +
+        '</p>' +
+        '<div class="sync-row">' +
+          '<button class="ghost" id="syncNow" type="button">Sync now</button>' +
+          '<button class="ghost" id="syncDisconnect" type="button">Disconnect</button>' +
+        '</div>' +
+      '</div>';
   }
 
   // ---------- events (delegated, like the original app) ----------
   document.addEventListener("click", function (e) {
+    if (e.target.closest("#syncConnect")) { var si = document.getElementById("syncInput"); connectSync(si ? si.value : ""); return; }
+    if (e.target.closest("#syncNow")) { syncNow("manual"); return; }
+    if (e.target.closest("#syncDisconnect")) { disconnectSync(); return; }
+    if (e.target.closest("#syncGen")) { var sg = document.getElementById("syncInput"); if (sg) sg.value = genCode(); return; }
     var btn = e.target.closest("#todayBtn");
     if (btn) { toggleDay(parseInt(btn.dataset.day, 10), btn); return; }
     var row = e.target.closest(".day");
@@ -357,6 +502,13 @@
       window.StorageAPI.clear();
       save();
       renderAll();
+      schedulePush();
+    }
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && syncCode && (Date.now() - lastFocusSync > 5000)) {
+      lastFocusSync = Date.now();
+      syncNow("focus");
     }
   });
   document.getElementById("export").addEventListener("click", exportState);
@@ -399,5 +551,7 @@
   applyPlanCopy();
   loadState();
   renderAll();
+  renderSync();
   registerSW();
+  if (syncCode) syncNow("load");
 })();

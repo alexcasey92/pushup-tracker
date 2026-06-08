@@ -4,39 +4,44 @@ Brief for Claude Code working in this repo. Read this before making changes.
 
 ## What this is
 
-A single-page static web app that tracks a 6-week push-up progression. No framework, no bundler, no build step. Open `index.html` and it runs. Progress persists in localStorage. It is PWA-ready (manifest plus service worker) so it can install to a phone home screen and work offline.
+A single-page static web app that tracks a 12-week push-up progression, from a max of 2 to a clean set of 25. No framework, no bundler, no build step. Open `index.html` and it runs. Progress persists in localStorage. It is PWA-ready (manifest plus service worker) so it can install to a phone home screen and work offline.
 
-The owner is not a beginner with code, so keep changes clean, commented where non-obvious, and avoid introducing heavy tooling unless a task explicitly calls for it.
+The look is the "Ascent" design system (see Design system below). The owner is not a beginner with code, so keep changes clean, commented where non-obvious, and avoid introducing heavy tooling unless a task explicitly calls for it.
 
 ## How to run and verify
 
-- Open `index.html` directly, or serve with `npx serve .` / `python3 -m http.server 8000`.
+- Open `index.html` directly, or serve it. Node is not assumed on this machine; python3 works: `python3 -m http.server 8000`, then open the printed URL. (`npx serve .` is fine if you do have Node.)
 - The service worker only registers over http(s), never on `file://` (guarded in `app.js`). When you change cached assets, bump the `CACHE` constant in `sw.js`.
-- There is no test suite yet. If you add build tooling, also add a way to run it that is documented in the README.
+- No test suite. For a quick automated smoke test without Node, headless Chrome can dump the rendered DOM:
+  `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --dump-dom --virtual-time-budget=5000 http://localhost:8000/ | grep -c 'class="day'`
+  (expect one match per program day, that is `weeks * 7`).
+- Live build: pushing to `main` on GitHub auto-deploys via GitHub Pages at https://alexcasey92.github.io/pushup-tracker/ .
 
 ## Architecture
 
 ```
 index.html   shell, loads styles + plan.js + storage.js + app.js (in that order)
-plan.js      window.PLAN, the entire training program as data
+plan.js      window.PLAN: the whole program as data (start date, baseline, goal, rotation, cues, weeks)
 storage.js   window.StorageAPI, the only thing that touches persistence
 app.js       IIFE: builds the schedule from PLAN, renders, handles input
-styles.css   design tokens as CSS variables, then component styles
+styles.css   the Ascent design system (tokens first, then components, then motion)
 sw.js        offline cache
 manifest.webmanifest, icon.svg   install metadata
 ```
 
-Data flow: `app.js` reads `window.PLAN` to build a flat `DAYS` array of 42 entries, loads saved state via `window.StorageAPI`, and re-renders the whole view on every change. Rendering is full innerHTML replacement of four regions (`#stats`, `#todayCard`, `#weeks`, `#chart`). It is small enough that this is fine; do not add a virtual DOM.
+Data flow: `app.js` reads `window.PLAN` to build a flat `DAYS` array (7 entries per week), loads saved state via `window.StorageAPI`, and re-renders the whole view on every change. Rendering is full innerHTML replacement of four regions (`#stats`, `#todayCard`, `#weeks`, `#chart`); plan-derived copy is set once at boot (`#kicker`, `#sub`, `#overallLabel`, `#goalNote`). It is small enough that this is fine; do not add a virtual DOM.
+
+Notable interactions in `app.js`: tap a day row or the Today button to toggle done (fires a confetti burst), a plus/minus stepper plus inline inputs to log a Friday max, keyboard toggle on rows (Enter or Space), colored set counts via `splitTarget`, a chart goal line at `PLAN.goal`, and JSON export / import backup.
 
 ## Data model
 
-State persisted under localStorage key `pushup_tracker_v1`:
+State persisted under localStorage key `pushup_tracker_v1` (kept the same across the redesign, so existing progress carries over):
 
 ```js
 {
-  done:   { "<dayId>": true, ... },   // dayId is 1..42
-  max:    { "<weekNumber>": <reps>, ... }, // weekNumber is 1..6
-  seeded: true   // guards the one-time Day 1 pre-check on first run
+  done:   { "<dayId>": true, ... },        // dayId is 1..(weeks*7)
+  max:    { "<weekNumber>": <reps>, ... }, // weekNumber is 1..weeks
+  seeded: true                             // guards the one-time Day 1 pre-check on first run
 }
 ```
 
@@ -45,25 +50,28 @@ The program (`window.PLAN` in `plan.js`):
 ```js
 {
   startDate: "YYYY-MM-DD",          // Day 1, must be a Saturday for the rotation to read right
+  baseline: 2, goal: 25,            // drive the headline copy and the chart goal line
   pattern: ["standard","incline","standard","special","incline","standard","test"], // Sat..Fri
-  cues: { standard, incline, negatives, tempo, test },
-  weeks: [ { n, maxNote, standard, incline, special:{name,target}, test }, ... x6 ]
+  cues: { standard, incline, negatives, tempo, decline },
+  weeks: [ { n, maxNote, standard, incline, special:{name,target,cue?}, test }, ... ]
 }
 ```
 
-`maxNote` is only a label and chart guide. The Friday `max` value the user enters is the real signal; the app derives "current max" from the largest entered value (floored at the baseline of 2).
+`maxNote` is only a label and chart guide. The Friday `max` value the user enters is the real signal; the app derives "current max" from the largest entered value (floored at `baseline`). A special day's cue comes from `special.cue` if present, otherwise it is chosen by reading the name (tempo / decline / negatives).
 
-`plan.js` exposes a global on purpose so the app runs from `file://`, where `fetch` of a local JSON file is blocked. If you introduce a dev server or bundler, you may migrate it to a real JSON import; if you do, keep `file://` working or update the README to drop that option.
+`plan.js` exposes a global on purpose so the app runs from `file://`, where `fetch` of a local JSON file is blocked. To lengthen or reshape the program, just edit the `weeks` array (and `goal`); the day count, the overall track ticks, and the chart columns all follow from `PLAN.weeks.length`. If you later add a dev server or bundler, you may migrate this to a real JSON import; if you do, keep `file://` working or update the README.
 
-## Design system
+## Design system ("Ascent")
 
 Do not restyle ad hoc. Reuse the tokens in `:root` at the top of `styles.css`.
 
-- Theme: dark, warm-charcoal, athletic. Background `--bg: #100f0c`.
-- Accents: lime `--lime: #cbf23a` for progress, completion, and primary actions. Ember `--ember: #ff7a45` used sparingly for the streak.
-- Type: Bricolage Grotesque for display and big numbers, Space Mono for data and labels, Hanken Grotesk for body. Loaded from Google Fonts in `index.html`.
-- Built mobile-first, container capped at 600px.
-- Keep tap targets at least about 44px. New rows or buttons should match the existing radius, spacing, and motion.
+- Theme: light, editorial, risograph-bright. Page is warm paper `--paper:#f4efe6`; raised surfaces are `--card` / `--card-2`.
+- Palette as a SYSTEM, not one accent on gray: `--cobalt` (structure, today, primary action, the standard session), `--coral` (streak, the Friday rest plus max test), `--grape` (the special session), and `--lime` / `--lime-700` reserved as the single "logged / done" signal (done rows, the progress fill, logged chart bars). Session types stay color-coded consistently from the legend to the dots to the chart.
+- Type: Space Grotesk (`--display`) for headlines and big numerals, Inter (`--text`) for body, Space Mono (`--mono`) for all data (dates, counts, percentages). Loaded from Google Fonts in `index.html`.
+- Space and shape: a 4pt spacing scale (`--s1`..`--s10`), a five-step radius ramp (`--r-sm`..`--r-pill`), and a soft, slightly warm elevation set (`--e1`, `--e2`, `--e-pop`).
+- Motion: a staggered `.rise` entrance, animated bars and track, a confetti burst on completion, all collapsing under `prefers-reduced-motion`. Keep tap targets at least 44px (day rows are 60px, the primary button 52px).
+- Built mobile-first, container capped at 600px and centered on wide screens.
+- Two other directions were explored (`apple`, `athletic`) and live in `design-concepts/` (gitignored, local only) for reference.
 
 ## Conventions
 
@@ -75,10 +83,10 @@ Do not restyle ad hoc. Reuse the tokens in `:root` at the top of `styles.css`.
 
 Rough priority order. Each is self-contained.
 
-1. JSON export and import. DONE. The footer has Export backup (downloads `state` as JSON) and Import backup (replaces this device's state from a file, after a confirm). Import still writes through `StorageAPI.save`, so that stays the only persistence seam. Validation is lenient: it accepts any object with `done` / `max` objects and re-seeds the rest.
+1. JSON export and import. DONE. Footer has Export backup (downloads `state` as JSON) and Import backup (replaces this device's state from a file, after a confirm), both behind `StorageAPI`.
 2. Per-day notes. A small expandable field on each day row to jot how the session felt (reps actually done, RPE, soreness). Store under `state.notes[dayId]`.
-3. Edit-the-plan screen. A UI over `plan.js` so the user can adjust targets and the start date without editing code, persisted alongside state.
-4. Cross-device sync. Behind the `StorageAPI` seam. Options to weigh and discuss before building: a tiny serverless key-value store with a private code, a user-owned cloud file (for example a single JSON in their own storage), or a sync service. Keep the local-first behavior; sync should be additive, not required.
+3. Edit-the-plan screen. A UI over `plan.js` so the user can adjust targets, the goal, and the start date without editing code, persisted alongside state.
+4. Cross-device sync. Behind the `StorageAPI` seam. For a single user, prefer a tiny serverless key-value store (Upstash / Cloudflare / Deno KV) with a private code; reach for Supabase only if auth or multi-user is wanted. Keep the local-first behavior; sync should be additive, not required.
 5. Daily reminders. A local notification nudging that day's target. Requires the PWA to be installed and notification permission. Degrade gracefully where unsupported.
 6. Auto-progression helper. When a Friday max is logged, suggest next week's working reps (about two below the test) and optionally rewrite the displayed targets.
 7. Self-host the fonts so the app looks right fully offline, not just functions. Currently fonts come from the CDN and fall back to system fonts when offline.

@@ -4,47 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Climb · Push-up Builder</title>
-<meta name="theme-color" content="#100f0c">
+<meta name="theme-color" content="#f4efe6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!-- Display: Space Grotesk · Text: Inter · Data: Space Mono -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="wrap">
-    <p class="kicker">Push-up builder · 6 weeks</p>
-    <h1>The <span class="em">Climb</span></h1>
-    <p class="sub">From a max of 2 to a clean set of 10. Tap each day as you finish it. Log your Friday max test and watch the curve rise.</p>
+  <main class="wrap">
 
-    <div class="stats" id="stats"></div>
-    <div class="overall">
-      <div class="top"><span class="t">Total progress</span><span class="pct" id="pct">0%</span></div>
-      <div class="bar"><i id="overallbar"></i></div>
-    </div>
-
-    <div id="todayCard"></div>
-
-    <div id="weeks"></div>
-
-    <div class="chart-card">
-      <div class="ct">Max push-ups over time</div>
-      <div class="chart" id="chart"></div>
-      <div class="goal-note">Baseline 2 · goal 10+ · log each Friday test</div>
-    </div>
-
-    <div class="foot">
-      <div class="data-actions">
-        <button class="ghost" id="export">Export backup</button>
-        <button class="ghost" id="import">Import backup</button>
+    <header class="masthead rise" style="animation-delay:.02s">
+      <div>
+        <p class="kicker" id="kicker"><span class="tick"></span>Push-up builder · 12 weeks</p>
+        <h1><span class="a">The</span> <span class="b">Climb</span></h1>
       </div>
-      <button class="reset" id="reset">Reset all progress</button>
+      <div class="crest" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </header>
+    <p class="sub rise" id="sub" style="animation-delay:.06s">From a max of 2 to a clean set of 25. Tap each day as you finish it, log your Friday max test, and watch the curve rise.</p>
+
+    <section class="stats" id="stats" aria-label="Your progress at a glance"></section>
+
+    <section class="overall rise" style="animation-delay:.14s">
+      <div class="top"><span class="t" id="overallLabel">Total progress</span><span class="pct" id="pct">0%</span></div>
+      <div class="track"><i id="overallbar"></i><div class="ticks" id="ticks"></div></div>
+      <div class="legend" aria-hidden="true">
+        <span class="lg"><span class="dot" style="background:var(--cobalt)"></span>Standard</span>
+        <span class="lg"><span class="dot" style="background:var(--ink-3)"></span>Incline</span>
+        <span class="lg"><span class="dot" style="background:var(--grape)"></span>Special</span>
+        <span class="lg"><span class="dot" style="background:var(--coral)"></span>Max test</span>
+      </div>
+    </section>
+
+    <div class="sec-h rise" style="animation-delay:.18s"><span class="n">01</span><span class="t">Today</span><span class="rule"></span></div>
+    <section id="todayCard" class="rise" style="animation-delay:.2s"></section>
+
+    <div class="sec-h" style="margin-top:var(--s8)"><span class="n">02</span><span class="t">The twelve weeks</span><span class="rule"></span></div>
+    <section id="weeks"></section>
+
+    <div class="sec-h"><span class="n">03</span><span class="t">Max over time</span><span class="rule"></span></div>
+    <section class="chart-card rise" style="animation-delay:.05s">
+      <div class="ct"><span class="t">Max push-ups</span><span class="now" id="chartNow">now 2</span></div>
+      <div class="chart" id="chart"></div>
+      <div class="goal-note" id="goalNote">Baseline 2 · goal 25+ · log each Friday test</div>
+    </section>
+
+    <footer class="foot">
+      <div class="data-actions">
+        <button class="ghost" id="export" type="button">Export backup</button>
+        <button class="ghost" id="import" type="button">Import backup</button>
+      </div>
+      <button class="reset" id="reset" type="button">Reset all progress</button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
-      <div class="savednote" id="savednote">Your progress saves automatically on this device. Export a backup to keep it safe or move it to another device.</div>
-    </div>
-  </div>
+      <div class="savednote"><span class="pulse"></span>Your progress saves automatically on this device. Export a backup to keep it safe or move it to another device.</div>
+    </footer>
+
+  </main>
 
   <script src="plan.js"></script>
   <script src="storage.js"></script>

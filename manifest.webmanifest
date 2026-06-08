@@ -1,13 +1,13 @@
 {
   "name": "The Climb · Push-up Builder",
   "short_name": "The Climb",
-  "description": "A 6-week push-up progression tracker.",
+  "description": "A 12-week push-up progression to a clean set of 25.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#100f0c",
-  "theme_color": "#100f0c",
+  "background_color": "#f4efe6",
+  "theme_color": "#f4efe6",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]

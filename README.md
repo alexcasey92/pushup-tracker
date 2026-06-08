@@ -2,7 +2,7 @@
 
 A 6-week push-up progression tracker. Tap each day as you finish it, log your weekly max test, and watch your progress bars and max-over-time chart fill in. Built as a single-page static web app with no framework and no build step. Progress saves locally in the browser.
 
-The plan goes from a max of about 2 reps to a clean set of 10 over six weeks, mixing standard push-ups, incline volume, and slow negatives, with a rest-and-test day every Friday.
+The plan goes from a max of about 2 reps to a clean set of 25 over twelve weeks, mixing standard push-ups, incline volume, slow negatives, tempo work, and decline (feet up) push-ups, with a rest-and-test day every Friday.
 
 ## Run it
 
@@ -50,7 +50,7 @@ Use **Export backup** in the footer to download your progress as a JSON file, an
 ```
 index.html            page shell, loads everything
 styles.css            all styling and the design tokens (CSS variables)
-plan.js               the editable 6-week program (window.PLAN)
+plan.js               the editable 12-week program (window.PLAN)
 storage.js            persistence layer (localStorage today, swappable)
 app.js                schedule build, rendering, and interactions
 manifest.webmanifest  PWA metadata for installing to a home screen
@@ -62,4 +62,4 @@ CLAUDE.md             brief and roadmap for extending this with Claude Code
 
 ## Taking it further
 
-`CLAUDE.md` is written for Claude Code. Open this folder with Claude Code and ask it to pick up any item from the roadmap there (per-day notes, JSON export and import, cross-device sync, daily reminders, an edit-the-plan screen, and more).
+`CLAUDE.md` is written for Claude Code. Open this folder with Claude Code and ask it to pick up any item from the roadmap there (per-day notes, cross-device sync, daily reminders, an edit-the-plan screen, and more).
